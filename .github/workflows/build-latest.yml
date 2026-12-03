@@ -87,6 +87,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
+          # MSVC 14.52 hits C1001 while compiling the LuaBridge callback bindings.
+          toolset: '14.44'
 
       - name: Identify the native toolchain
         id: toolchain
