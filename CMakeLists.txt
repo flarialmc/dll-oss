@@ -149,7 +149,7 @@ FetchContent_Declare(
 FetchContent_Declare(
         fmt
         GIT_REPOSITORY https://github.com/fmtlib/fmt.git
-        GIT_TAG        master
+        GIT_TAG        407c905e45ad75fc29bf0f9bb7c5c2fd3475976f # 12.1.0
 )
 
 FetchContent_Declare(
@@ -178,14 +178,14 @@ FetchContent_Declare(
 
 FetchContent_Declare(
         discord-rpc
-        GIT_REPOSITORY https://github.com/EclipseMenu/discord-presence.git
-        GIT_TAG main
+        GIT_REPOSITORY https://git.eclipse.menu/EclipseMenu/discord-presence.git
+        GIT_TAG 3b50b0854ec24f9b2d4cc8e28f9145f276bb998e
 )
 
 FetchContent_Declare(
         rift
-        GIT_REPOSITORY https://github.com/EclipseMenu/rift.git
-        GIT_TAG v2.0.2
+        GIT_REPOSITORY https://git.eclipse.menu/EclipseMenu/RIFT.git
+        GIT_TAG e8d2bbafc2f4478dac35070bb19e4c8cb88bbc46 # v2.0.2
 )
 
 set(FMT_MODULE OFF CACHE BOOL "" FORCE)

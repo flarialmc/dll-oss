@@ -108,7 +108,7 @@ jobs:
       - name: Build DLL with MSVC
         shell: pwsh
         run: |
-          cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=$env:BUILD_CONFIG" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=$env:BUILD_CONFIG" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --target Flarial --parallel 4
 
