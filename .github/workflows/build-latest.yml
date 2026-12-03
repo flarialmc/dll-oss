@@ -10,8 +10,8 @@ on:
     branches: [ "main", "legacy" ]
   workflow_dispatch:
 
-env:
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -26,12 +26,12 @@ jobs:
     steps:
       - name: Determine build type
         id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          EVENT_NAME="${{ github.event_name }}"
-          REF_TYPE="${{ github.ref_type }}"
-          REF_NAME="${{ github.ref_name }}"
-          COMMIT_MSG="${{ github.event.head_commit.message }}"
-
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
               echo "Nightly build (workflow_dispatch)"
               echo "type=0" >> "$GITHUB_OUTPUT"
@@ -69,37 +69,48 @@ jobs:
           fi
 
   windows-build:
-    runs-on: [self-hosted, linux, x64, wine, msvc]
+    runs-on: windows-2025
     needs: check-commit
+    timeout-minutes: 45
+    env:
+      BUILD_CONFIG: ${{ needs.check-commit.outputs.build_config }}
     outputs:
       type: ${{ needs.check-commit.outputs.type }}
       build_config: ${{ needs.check-commit.outputs.build_config }}
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Build DLL with Wine+MSVC (${{ needs.check-commit.outputs.build_config }})
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Identify the native toolchain
+        id: toolchain
+        shell: pwsh
         run: |
-          export WINEPREFIX=/opt/wine
-          source /opt/msvc/bin/x64/msvcenv.sh
-          CPPWINRT="/opt/msvc/Windows Kits/10/Include/10.0.26100.0/cppwinrt"
+          $sdkVersion = $env:WindowsSDKVersion.TrimEnd('\')
+          $cppwinrt = Join-Path $env:WindowsSdkDir "Include/$sdkVersion/cppwinrt"
+          if (-not (Test-Path $cppwinrt)) { throw "Windows SDK C++/WinRT headers are missing" }
+          "INCLUDE=$cppwinrt;$env:INCLUDE" >> $env:GITHUB_ENV
+          $cmakeVersion = cmake --version | Select-Object -First 1
+          "key=$env:ImageVersion-$env:VCToolsVersion-$sdkVersion-$($cmakeVersion -replace '.* ', '')" >> $env:GITHUB_OUTPUT
 
-          rm -rf build
-          mkdir build
-          cd build
+      - name: Cache CMake dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/_deps
+          key: cmake-deps-v1-${{ steps.toolchain.outputs.key }}-${{ env.BUILD_CONFIG }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
 
-          cmake -G Ninja \
-            -DCMAKE_BUILD_TYPE=${{ needs.check-commit.outputs.build_config }} \
-            -DCMAKE_C_COMPILER=/opt/msvc/bin/x64/cl \
-            -DCMAKE_CXX_COMPILER=/opt/msvc/bin/x64/cl \
-            -DCMAKE_LINKER=/opt/msvc/bin/x64/link \
-            -DCMAKE_RC_COMPILER=/opt/msvc/bin/x64/rc \
-            -DCMAKE_SYSTEM_NAME=Windows \
-            "-DCMAKE_CXX_FLAGS=/I\"$CPPWINRT\"" \
-            ..
-
-          ninja -j$(nproc)
+      - name: Build DLL with MSVC
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=$env:BUILD_CONFIG" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --target Flarial --parallel 4
 
       - name: Upload DLL and PDB Artifacts
         uses: actions/upload-artifact@v4.6.1
@@ -112,7 +123,11 @@ jobs:
   upload-to-cdn:
     runs-on: ubuntu-latest
     needs: [check-commit, windows-build]
-    if: needs.check-commit.outputs.type != '3' && github.event_name != 'workflow_dispatch'
+    if: needs.check-commit.outputs.type != '3' && github.event_name == 'push'
+    permissions:
+      contents: write
+    env:
+      COMMIT_MSG: ${{ github.event.head_commit.message }}
     steps:
       - name: Checkout newcdn repository
         uses: actions/checkout@v4
@@ -204,7 +219,7 @@ jobs:
           mkdir -p "./pdb/${COMMIT_HASH}"
           cp -f Flarial_DLL_Release/Flarial.pdb "./pdb/${COMMIT_HASH}/Flarial.pdb"
           git add ./dll/latest.dll "./pdb/${COMMIT_HASH}/Flarial.pdb"
-          git commit -m "Add Release for Release Commit: '${{ github.event.head_commit.message }}'"
+          git commit -m "Add Release for Release Commit: '$COMMIT_MSG'"
           git push origin main
           echo "uploading as release with PDB"
         if: ${{ env.OUTPUT1 == 1 }}
@@ -251,7 +266,7 @@ jobs:
           mkdir -p "./pdb/${COMMIT_HASH}"
           cp -f Flarial_DLL_Release/Flarial.pdb "./pdb/${COMMIT_HASH}/Flarial.pdb"
           git add ./dll/beta.dll "./pdb/${COMMIT_HASH}/Flarial.pdb"
-          git commit -m "Add Beta for Beta Commit: '${{ github.event.head_commit.message }}'"
+          git commit -m "Add Beta for Beta Commit: '$COMMIT_MSG'"
           git push origin main
           echo "uploading as beta with PDB"
         if: ${{ env.OUTPUT1 == 2 }}
