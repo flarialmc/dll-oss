@@ -104,8 +104,28 @@ goto :setup_msvc
 :setup_vs
 echo Setting up Visual Studio tools...
 set "VS_FOUND="
+set "VS_INSTALL_PATH="
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 
-if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" (
+:: Use the Visual Studio installer to find installations outside the default paths.
+if exist "%VSWHERE%" (
+    for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
+        set "VS_INSTALL_PATH=%%i"
+    )
+)
+
+if defined VS_INSTALL_PATH (
+    if exist "%VS_INSTALL_PATH%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" (
+        set "PATH=%VS_INSTALL_PATH%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+        set "VS_FOUND=1"
+        echo Found Visual Studio tools at: %VS_INSTALL_PATH%
+    )
+    if exist "%VS_INSTALL_PATH%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" (
+        set "PATH=%VS_INSTALL_PATH%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%PATH%"
+    )
+)
+
+if not defined VS_FOUND if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" (
     set "PATH=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
     set "PATH=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%PATH%"
     set "VS_FOUND=1"
@@ -154,6 +174,11 @@ goto :setup_msvc
 :: Find Visual Studio installation and setup MSVC compiler environment
 echo Setting up MSVC compiler environment...
 set "VCVARSALL_PATH="
+
+if defined VS_INSTALL_PATH if exist "%VS_INSTALL_PATH%\VC\Auxiliary\Build\vcvarsall.bat" (
+    set "VCVARSALL_PATH=%VS_INSTALL_PATH%\VC\Auxiliary\Build\vcvarsall.bat"
+    goto :found_msvc
+)
 
 if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" (
     set "VCVARSALL_PATH=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat"
