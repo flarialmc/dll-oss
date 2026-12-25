@@ -85,43 +85,70 @@ void ChunkBorder::onRender3D(Render3DEvent &event) {
     const float vls = getOps<float>("vertLineSpacing");
     const int hls = getOps<int>("horizLineSpacing");
 
-    // CURRENT CHUNK START
+    std::vector<std::pair<Vec3<float>, Vec3<float>>> cornerLines;
+    std::vector<std::pair<Vec3<float>, Vec3<float>>> midLines;
+    std::vector<std::pair<Vec3<float>, Vec3<float>>> adjLines;
 
-    // vertical lines
-    for (int i = 0; i <= chunkSize / hls; ++i) {
+    const int verticalLineCount = chunkSize / hls;
+
+    cornerLines.reserve(8);
+    midLines.reserve((verticalLineCount * 4) + (((top - bottom) / vls) + 1) * 4);
+    adjLines.reserve(12);
+
+    for (int i = 0; i <= verticalLineCount; ++i) {
         const float offset = static_cast<float>(i * hls);
-        D2D1_COLOR_F col = (i % (chunkSize / hls) == 0) ? cornerCol : midCol;
+        const bool isCorner = i == 0 || i == verticalLineCount;
+        const auto lineTarget = isCorner ? &cornerLines : &midLines;
 
-        // z axis lines
-        dc.drawLineList(Vec3{anchor.x + offset, bottom, anchor.z}, Vec3{anchor.x + offset, top, anchor.z}, col, true);
-        dc.drawLineList(Vec3{anchor.x + offset, bottom, anchor.z + chunkSize}, Vec3{anchor.x + offset, top, anchor.z + chunkSize}, col, true);
-
-        // x axis lines
-        dc.drawLineList(Vec3{anchor.x, bottom, anchor.z + offset}, Vec3{anchor.x, top, anchor.z + offset}, col, true);
-        dc.drawLineList(Vec3{anchor.x + static_cast<float>(chunkSize), bottom, anchor.z + offset}, Vec3{anchor.x + static_cast<float>(chunkSize), top, anchor.z + offset}, col, true);
+        lineTarget->push_back({
+            Vec3{anchor.x + offset, bottom, anchor.z},
+            Vec3{anchor.x + offset, top, anchor.z}
+        });
+        lineTarget->push_back({
+            Vec3{anchor.x + offset, bottom, anchor.z + chunkSize},
+            Vec3{anchor.x + offset, top, anchor.z + chunkSize}
+        });
+        lineTarget->push_back({
+            Vec3{anchor.x, bottom, anchor.z + offset},
+            Vec3{anchor.x, top, anchor.z + offset}
+        });
+        lineTarget->push_back({
+            Vec3{anchor.x + static_cast<float>(chunkSize), bottom, anchor.z + offset},
+            Vec3{anchor.x + static_cast<float>(chunkSize), top, anchor.z + offset}
+        });
     }
 
-    // horizontal lines
     for (float y = bottom; y <= top; y += vls) {
-        dc.drawLineList(Vec3{anchor.x, y, anchor.z}, Vec3{anchor.x + chunkSize, y, anchor.z}, midCol, true);
-        dc.drawLineList(Vec3{anchor.x, y, anchor.z}, Vec3{anchor.x, y, anchor.z + chunkSize}, midCol, true);
-        dc.drawLineList(Vec3{anchor.x + chunkSize, y, anchor.z}, Vec3{anchor.x + chunkSize, y, anchor.z + chunkSize}, midCol, true);
-        dc.drawLineList(Vec3{anchor.x, y, anchor.z + chunkSize}, Vec3{anchor.x + chunkSize, y, anchor.z + chunkSize}, midCol, true);
+        midLines.push_back({
+            Vec3{anchor.x, y, anchor.z},
+            Vec3{anchor.x + chunkSize, y, anchor.z}
+        });
+        midLines.push_back({
+            Vec3{anchor.x, y, anchor.z},
+            Vec3{anchor.x, y, anchor.z + chunkSize}
+        });
+        midLines.push_back({
+            Vec3{anchor.x + chunkSize, y, anchor.z},
+            Vec3{anchor.x + chunkSize, y, anchor.z + chunkSize}
+        });
+        midLines.push_back({
+            Vec3{anchor.x, y, anchor.z + chunkSize},
+            Vec3{anchor.x + chunkSize, y, anchor.z + chunkSize}
+        });
     }
 
-    // CURRENT CHUNK END
-
-    // adjacent chunks
     for (int x = -1; x <= 2; ++x) {
         for (int z = -1; z <= 2; ++z) {
             if (x >= 0 && x <= 1 && z >= 0 && z <= 1) continue;
 
-            dc.drawLineList(
+            adjLines.push_back({
                 Vec3{anchor.x + x * chunkSize, bottom, anchor.z + z * chunkSize},
-                Vec3{anchor.x + x * chunkSize, top, anchor.z + z * chunkSize},
-                adjCol,
-                true
-            );
+                Vec3{anchor.x + x * chunkSize, top, anchor.z + z * chunkSize}
+            });
         }
     }
+
+    dc.drawLineListBatch(cornerLines, cornerCol);
+    dc.drawLineListBatch(midLines, midCol);
+    dc.drawLineListBatch(adjLines, adjCol);
 }

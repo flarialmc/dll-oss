@@ -54,6 +54,38 @@ void MCDrawUtil3D::drawLineList(Vec3<float> const& p1, Vec3<float> const& p2, D2
 	if (immediate) flush();
 }
 
+void MCDrawUtil3D::drawLineListBatch(std::vector<std::pair<Vec3<float>, Vec3<float>>> const& lines, D2D_COLOR_F const& color) {
+    if (lines.empty()) return;
+
+    auto scn = screenContext;
+    auto tess = scn->getTessellator();
+    if (!tess) return;
+
+    *scn->getColorHolder() = {1.f,1.f,1.f,1.f};
+    tess->begin(mce::PrimitiveMode::LineList, static_cast<int>(lines.size() * 2));
+    tess->color(color.r, color.g, color.b, color.a);
+
+    auto origin = levelRenderer->getOrigin();
+
+    for (const auto& line : lines) {
+        Vec3<float> a = line.first;
+        Vec3<float> b = line.second;
+
+        a.x -= origin.x;
+        a.y -= origin.y;
+        a.z -= origin.z;
+
+        b.x -= origin.x;
+        b.y -= origin.y;
+        b.z -= origin.z;
+
+        tess->vertex(a.x, a.y, a.z);
+        tess->vertex(b.x, b.y, b.z);
+    }
+
+    flush();
+}
+
 void MCDrawUtil3D::drawQuad(Vec3<float> a, Vec3<float> b, Vec3<float> c, Vec3<float> d, D2D_COLOR_F const& color) {
 	auto scn = screenContext;
 	auto tess = scn->getTessellator();
