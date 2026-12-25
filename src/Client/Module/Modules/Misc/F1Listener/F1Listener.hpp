@@ -11,18 +11,18 @@ class F1Listener : public Listener {
 
 public:
     void onKey(KeyEvent &event) {
-        // Skip if ClickGUI/edit menu is open — Minecraft won't see F1 either
-        // (ClickGUI cancels key events), so toggling here would desync.
+        // Skip if ClickGUI/edit menu is open. Minecraft won't receive F1 then,
+        // so leave the HUD state alone.
         if (event.isCancelled()) return;
         auto clickGUI = ModuleManager::getModule("ClickGUI");
         if (clickGUI && clickGUI->active) return;
 
-        // Only toggle on gameplay screens where Minecraft also processes F1.
+        // Read the current layer before Minecraft handles F1.
         // Ignoring pause/inventory/chat prevents our state from desyncing with the game.
         if (event.getKey() == VK_F1 && event.getAction() == ActionType::Pressed) {
             auto screen = SDK::getCurrentScreen();
             if (screen == "hud_screen" || screen == "f1_screen") {
-                hudHidden = !hudHidden;
+                hudHidden = (screen == "hud_screen");
             }
         }
     }
