@@ -1,4 +1,5 @@
 #include "PlayerNotifier.hpp"
+#include "Utils/Utils.hpp"
 
 void PlayerNotifier::defaultConfig() {
 	getKeybind();
@@ -50,14 +51,21 @@ void PlayerNotifier::check() {
 	if (!level) return;
 	std::unordered_map<mcUUID, PlayerListEntry> playerMap = level->getPlayerMap();
 
-	for (const auto entry: playerMap | std::views::values) {
+	for (const auto entry : playerMap | std::views::values) {
+		const std::string entryName = String::toLower(String::removeColorCodes(entry.name));
+		if (entryName.empty()) continue;
+
 		for (int i = 0; i < totalPlayers; i++) {
-			if (!this->settings.getSettingByName<bool>("player" + FlarialGUI::cached_to_string(i) + "Enabled")) continue;
-			if (this->settings.getSettingByName<bool>("player" + FlarialGUI::cached_to_string(i) + "Enabled")->value) {
-				if (entry.name.find(this->settings.getSettingByName<std::string>("player" + FlarialGUI::cached_to_string(i))->value) != std::string::npos) {
-					FlarialGUI::Notify(this->settings.getSettingByName<std::string>("player" + FlarialGUI::cached_to_string(i))->value + " is online!");
-				}
-			}
+			const std::string index = FlarialGUI::cached_to_string(i);
+			auto* enabledSetting = this->settings.getSettingByName<bool>("player" + index + "Enabled");
+			auto* nameSetting = this->settings.getSettingByName<std::string>("player" + index);
+
+			if (!enabledSetting || !nameSetting || !enabledSetting->value) continue;
+
+			const std::string targetName = String::toLower(String::removeColorCodes(nameSetting->value));
+			if (targetName.empty() || targetName != entryName) continue;
+
+			FlarialGUI::Notify(nameSetting->value + " is online!");
 		}
 	}
 }
