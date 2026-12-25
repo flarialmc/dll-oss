@@ -17,12 +17,12 @@ public:
         auto clickGUI = ModuleManager::getModule("ClickGUI");
         if (clickGUI && clickGUI->active) return;
 
-        // Only toggle on gameplay screens where Minecraft also processes F1.
+        // Read the current layer before Minecraft handles F1.
         // Ignoring pause/inventory/chat prevents our state from desyncing with the game.
         if (event.getKey() == VK_F1 && event.getAction() == ActionType::Pressed) {
             auto screen = SDK::getCurrentScreen();
             if (screen == "hud_screen" || screen == "f1_screen") {
-                hudHidden = !hudHidden;
+                hudHidden = (screen == "hud_screen");
             }
         }
     }
