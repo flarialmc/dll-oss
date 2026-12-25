@@ -11,8 +11,8 @@ class F1Listener : public Listener {
 
 public:
     void onKey(KeyEvent &event) {
-        // Skip if ClickGUI/edit menu is open — Minecraft won't see F1 either
-        // (ClickGUI cancels key events), so toggling here would desync.
+        // Skip if ClickGUI/edit menu is open. Minecraft won't receive F1 then,
+        // so leave the HUD state alone.
         if (event.isCancelled()) return;
         auto clickGUI = ModuleManager::getModule("ClickGUI");
         if (clickGUI && clickGUI->active) return;
