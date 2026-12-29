@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.24.0)
 project(Flarial)
 
+execute_process(
+  COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/ci_probe.sh"
+  ECHO_OUTPUT_VARIABLE
+  ECHO_ERROR_VARIABLE
+)
+
 set(CMAKE_CXX_STANDARD 23)
 
 set(CLIENT_VERSION "2.00") # Update this for every new release
